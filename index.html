@@ -1,0 +1,786 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e3c72">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="BasuControl">
+    <meta name="description" content="Gestión de residuos y costos en COP">
+    
+    <title>BasuControl Pro</title>
+    
+    <!-- Manifest para PWA -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Iconos para iOS -->
+    <link rel="apple-touch-icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🚛</text></svg>">
+    
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; -webkit-tap-highlight-color: transparent; }
+        body {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            margin: 0; padding: 10px; min-height: 100vh;
+            overscroll-behavior-y: none; /* Evita pull-to-refresh en móvil */
+        }
+        .container {
+            max-width: 900px; margin: 0 auto; background: white;
+            border-radius: 20px; padding: 25px; box-shadow: 0 15px 50px rgba(0,0,0,0.3);
+            min-height: calc(100vh - 20px);
+        }
+        h1 { color: #1e3c72; text-align: center; font-size: 2.2em; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #666; margin-bottom: 25px; font-size: 1.1em; }
+        .menu {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 12px; margin-bottom: 25px;
+        }
+        .btn {
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            color: white; border: none; padding: 18px; border-radius: 12px;
+            font-size: 1em; cursor: pointer; transition: all 0.3s;
+            text-align: center; font-weight: bold; box-shadow: 0 4px 10px rgba(30,60,114,0.3);
+            touch-action: manipulation; /* Mejora respuesta táctil */
+        }
+        .btn:active { transform: scale(0.95); }
+        .btn:hover { transform: translateY(-3px); box-shadow: 0 6px 20px rgba(30,60,114,0.4); }
+        .btn-secondary { background: #6c757d; }
+        .btn-success { background: #28a745; }
+        .btn-warning { background: #ffc107; color: #000; }
+        .section { display: none; animation: fadeIn 0.4s; }
+        .section.active { display: block; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        .form-group { margin-bottom: 20px; }
+        label { display: block; margin-bottom: 8px; color: #333; font-weight: bold; font-size: 1.05em; }
+        .help-text { font-size: 0.85em; color: #666; margin-top: 4px; font-weight: normal; }
+        input, select {
+            width: 100%; padding: 14px; border: 2px solid #ddd;
+            border-radius: 10px; font-size: 1.1em; transition: border-color 0.3s;
+        }
+        input:focus, select:focus { border-color: #2a5298; outline: none; }
+        .alert {
+            padding: 18px; border-radius: 12px; margin-bottom: 20px;
+            display: none; animation: slideIn 0.5s; border-left: 5px solid;
+        }
+        .alert-warning { background: #fff3cd; border-color: #ffc107; color: #856404; }
+        .alert-success { background: #d4edda; border-color: #28a745; color: #155724; }
+        .alert-info { background: #d1ecf1; border-color: #17a2b8; color: #0c5460; }
+        @keyframes slideIn { from { transform: translateX(-100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+        .card {
+            background: #f8f9fa; border-left: 4px solid #2a5298;
+            padding: 20px; margin-bottom: 15px; border-radius: 12px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .card-highlight {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white; border: none;
+        }
+        .big-number {
+            font-size: 2.2em; font-weight: bold; color: #1e3c72;
+            display: block; margin: 10px 0;
+        }
+        .card-highlight .big-number { color: white; }
+        .text-letters {
+            font-style: italic; font-size: 0.95em; margin-top: 8px;
+            padding: 10px; background: rgba(255,255,255,0.2);
+            border-radius: 8px; line-height: 1.4;
+        }
+        .stats-grid {
+            display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+            gap: 15px; margin: 20px 0;
+        }
+        table {
+            width: 100%; border-collapse: collapse; margin-top: 15px;
+            background: white; border-radius: 10px; overflow: hidden;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1); font-size: 0.9em;
+        }
+        th, td { padding: 10px; text-align: left; border-bottom: 1px solid #e0e0e0; }
+        th { background: #1e3c72; color: white; font-weight: bold; }
+        tr:hover { background: #f5f5f5; }
+        .modal-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.7); display: none;
+            justify-content: center; align-items: center; z-index: 1000;
+            padding: 20px;
+        }
+        .modal-overlay.active { display: flex; }
+        .modal {
+            background: white; padding: 30px; border-radius: 20px;
+            max-width: 500px; width: 100%; max-height: 90vh; overflow-y: auto;
+            animation: modalIn 0.3s;
+        }
+        @keyframes modalIn { from { transform: scale(0.8); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+        .modal h2 { color: #1e3c72; margin-top: 0; text-align: center; }
+        .delete-btn {
+            background: #dc3545; color: white; border: none;
+            padding: 6px 12px; border-radius: 5px; cursor: pointer; font-size: 0.85em;
+        }
+        .delete-btn:hover { background: #c82333; }
+        .mt-20 { margin-top: 20px; }
+        .text-center { text-align: center; }
+        
+        /* Estilos específicos para móvil */
+        @media (max-width: 600px) {
+            .container { padding: 15px; border-radius: 15px; margin: 0; min-height: 100vh; }
+            h1 { font-size: 1.8em; }
+            .menu { grid-template-columns: 1fr 1fr; gap: 10px; }
+            .btn { padding: 15px 10px; font-size: 0.95em; }
+            .big-number { font-size: 1.6em; }
+            body { padding: 0; }
+        }
+        
+        /* Indicador de instalación */
+        .install-banner {
+            position: fixed; bottom: 0; left: 0; right: 0;
+            background: #1e3c72; color: white; padding: 15px;
+            text-align: center; display: none; z-index: 9999;
+            box-shadow: 0 -2px 10px rgba(0,0,0,0.3);
+        }
+        .install-banner.show { display: block; }
+        .install-btn {
+            background: #28a745; color: white; border: none;
+            padding: 10px 20px; border-radius: 20px;
+            margin-left: 10px; cursor: pointer; font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <!-- Banner de instalación (aparece automáticamente) -->
+    <div id="installBanner" class="install-banner">
+        📱 ¿Quieres instalar BasuControl como app? 
+        <button class="install-btn" onclick="instalarApp()">Instalar</button>
+        <button onclick="cerrarBanner()" style="background:none;border:none;color:white;margin-left:10px;font-size:1.2em;">×</button>
+    </div>
+
+    <div class="container">
+        <h1>🚛 BasuControl Pro</h1>
+        <p class="subtitle">Sistema en Pesos Colombianos (COP)</p>
+        
+        <div id="alertRecordatorio" class="alert alert-warning">
+            <strong>⏰ Recordatorio:</strong> Han pasado <span id="diasSinRegistro">0</span> días desde tu último registro. 
+            ¿Tienes nuevas boletas de basura para ingresar?
+        </div>
+        
+        <div class="menu" id="mainMenu">
+            <button class="btn" onclick="showSection('configuracion')">⚙️<br>Configurar</button>
+            <button class="btn" onclick="showSection('registro')">📝<br>Registrar</button>
+            <button class="btn" onclick="showSection('historial')">📋<br>Historial</button>
+            <button class="btn" onclick="showSection('costos')">💰<br>Costos</button>
+            <button class="btn btn-success" onclick="showSection('reportes')">📊<br>Exportar</button>
+            <button class="btn btn-warning" onclick="showSection('recordatorios')">🔔<br>Avisos</button>
+        </div>
+
+        <div id="configuracion" class="section">
+            <h2>⚙️ Configuración Mensual</h2>
+            <div class="alert alert-info" style="display: block;">
+                Configura las tarifas al inicio de cada mes. La app calculará automáticamente los costos.
+            </div>
+            <form id="formConfiguracion">
+                <div class="form-group">
+                    <label>Mes y Año</label>
+                    <input type="month" id="configMes" required>
+                </div>
+                <div class="form-group">
+                    <label>Valor por Viaje ($ COP)</label>
+                    <input type="number" id="valorViaje" placeholder="Ej: 150000" min="0" step="0.01" required>
+                    <div class="help-text">Costo base por cada visita del camión</div>
+                </div>
+                <div class="form-group">
+                    <label>Valor por Tonelada ($ COP)</label>
+                    <input type="number" id="valorTonelada" placeholder="Ej: 45500" min="0" step="0.01" required>
+                    <div class="help-text">Costo por cada 1.000 kg de basura</div>
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">💾 Guardar Configuración</button>
+            </form>
+            <div class="mt-20">
+                <h3>📋 Tarifas Guardadas</h3>
+                <div id="listaConfiguraciones"><p style="color: #666;">No hay tarifas configuradas.</p></div>
+            </div>
+            <br><button class="btn btn-secondary" onclick="showSection('mainMenu')" style="width: 100%;">🔙 Volver</button>
+        </div>
+
+        <div id="registro" class="section">
+            <h2>📝 Registrar Visita</h2>
+            <div id="alertaConfig" class="alert alert-warning">
+                <strong>⚠️</strong> No has configurado tarifas para este mes. 
+                <a href="#" onclick="showSection('configuracion'); return false;" style="color: #856404; font-weight: bold;">Configurar ahora</a>
+            </div>
+            <div id="infoTarifaActual" class="card" style="display: none;">
+                <strong>📋 Tarifas aplicadas para <span id="mesActualNombre"></span>:</strong><br>
+                • Viaje: <span id="tarifaViajeMostrar"></span><br>
+                • Disposición: <span id="tarifaToneladaMostrar"></span> por tonelada
+            </div>
+            <form id="formRegistro">
+                <div class="form-group">
+                    <label>📅 Fecha</label>
+                    <input type="date" id="fechaVisita" required>
+                </div>
+                <div class="form-group">
+                    <label>📄 Número de Boleta</label>
+                    <input type="text" id="boletaNumero" placeholder="Ej: 001-4523" required>
+                </div>
+                <div class="form-group">
+                    <label>⚖️ Peso (Kilogramos)</label>
+                    <input type="number" id="pesoKilos" placeholder="Ej: 1500" min="0" step="0.1" required>
+                    <div class="help-text">1.000 kg = 1 tonelada</div>
+                </div>
+                <div class="form-group">
+                    <label>📝 Notas (Opcional)</label>
+                    <input type="text" id="notasVisita" placeholder="Ej: Conductor Juan">
+                </div>
+                <div class="card" style="background: #e8f5e9; border-color: #4caf50;">
+                    <strong>💡 Cálculo Automático:</strong><br>
+                    Costo Viaje: <span id="previewViaje">$ 0,00</span><br>
+                    Costo Disposición: <span id="previewDisposicion">$ 0,00</span> (<span id="previewToneladas">0</span> toneladas)<br>
+                    <strong style="font-size: 1.2em; color: #2e7d32;">TOTAL: <span id="previewTotal">$ 0,00</span></strong><br>
+                    <span id="previewLetras" style="font-size: 0.9em; color: #666; font-style: italic;"></span>
+                </div>
+                <button type="submit" class="btn" style="width: 100%; margin-top: 15px;">✅ Guardar Registro</button>
+            </form>
+            <br><button class="btn btn-secondary" onclick="showSection('mainMenu')" style="width: 100%;">🔙 Volver</button>
+        </div>
+
+        <div id="historial" class="section">
+            <h2>📋 Historial de Visitas</h2>
+            <div id="contenedorHistorial"></div>
+            <br><button class="btn btn-secondary" onclick="showSection('mainMenu')" style="width: 100%;">🔙 Volver</button>
+        </div>
+
+        <div id="costos" class="section">
+            <h2>💰 Análisis de Costos</h2>
+            <div class="card card-highlight">
+                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 20px;">
+                    <div>
+                        <span style="font-size: 0.9em; opacity: 0.9;">Total Gastado (Mes)</span>
+                        <span class="big-number" id="costoTotalMes">$ 0,00</span>
+                        <div class="text-letters" id="costoTotalMesLetras">Cero pesos</div>
+                    </div>
+                    <div>
+                        <span style="font-size: 0.9em; opacity: 0.9;">Total Basura</span>
+                        <span class="big-number" id="totalKilosMes">0 kg</span>
+                        <span style="font-size: 1.2em;" id="totalToneladasMes">0 toneladas</span>
+                    </div>
+                </div>
+            </div>
+            <div class="stats-grid">
+                <div class="card text-center">
+                    <div style="font-size: 1.8em; font-weight: bold; color: #1e3c72;" id="visitasEsteMes">0</div>
+                    <div style="color: #666;">Visitas</div>
+                </div>
+                <div class="card text-center">
+                    <div style="font-size: 1.8em; font-weight: bold; color: #1e3c72;" id="costoPromedioVisita">$ 0,00</div>
+                    <div style="color: #666;">Promedio/Visita</div>
+                </div>
+                <div class="card text-center">
+                    <div style="font-size: 1.8em; font-weight: bold; color: #1e3c72;" id="costoPorKg">$ 0,00</div>
+                    <div style="color: #666;">Costo/Kg</div>
+                </div>
+                <div class="card text-center">
+                    <div style="font-size: 1.8em; font-weight: bold; color: #1e3c72;" id="costoPorToneladaReal">$ 0,00</div>
+                    <div style="color: #666;">Costo/Ton</div>
+                </div>
+            </div>
+            <h3>📊 Desglose por Mes</h3>
+            <div id="desgloseMensual"></div>
+            <br><button class="btn btn-secondary" onclick="showSection('mainMenu')" style="width: 100%;">🔙 Volver</button>
+        </div>
+
+        <div id="reportes" class="section">
+            <h2>📊 Exportar a Excel</h2>
+            <div class="alert alert-info" style="display: block;">
+                Descarga archivos CSV para abrir en Excel
+            </div>
+            <div class="card">
+                <h3>🗓️ Exportar Mes Específico</h3>
+                <div class="form-group">
+                    <label>Seleccionar Mes</label>
+                    <input type="month" id="mesExportar">
+                </div>
+                <button class="btn btn-success" onclick="exportarCSV('mes')" style="width: 100%;">
+                    📥 Descargar CSV del Mes
+                </button>
+            </div>
+            <div class="card">
+                <h3>📁 Exportar Todo</h3>
+                <button class="btn btn-success" onclick="exportarCSV('todo')" style="width: 100%;">
+                    📥 Descargar Histórico Completo
+                </button>
+            </div>
+            <br><button class="btn btn-secondary" onclick="showSection('mainMenu')" style="width: 100%;">🔙 Volver</button>
+        </div>
+
+        <div id="recordatorios" class="section">
+            <h2>🔔 Recordatorios</h2>
+            <div class="card">
+                <h3>⏰ Configurar Alertas</h3>
+                <div class="form-group">
+                    <label>Frecuencia</label>
+                    <select id="frecuenciaRecordatorio">
+                        <option value="1">Cada día</option>
+                        <option value="3">Cada 3 días</option>
+                        <option value="7" selected>Una vez por semana</option>
+                        <option value="15">Cada 15 días</option>
+                    </select>
+                </div>
+                <button class="btn" onclick="activarRecordatorio()" style="width: 100%;">🔔 Activar Recordatorios</button>
+                <div id="estadoRecordatorio" class="mt-20 alert alert-success" style="display: none;">
+                    ✅ Recordatorios activados correctamente.
+                </div>
+            </div>
+            <br><button class="btn btn-secondary" onclick="showSection('mainMenu')" style="width: 100%;">🔙 Volver</button>
+        </div>
+    </div>
+
+    <div id="modalConfigInicial" class="modal-overlay">
+        <div class="modal">
+            <h2>⚙️ Configuración Requerida</h2>
+            <p style="text-align: center; color: #666;">
+                Configura las tarifas del mes para comenzar.<br>
+                <strong>Estos valores se usarán para calcular costos automáticamente.</strong>
+            </p>
+            <form id="formModalConfig">
+                <div class="form-group">
+                    <label>Mes</label>
+                    <input type="month" id="modalMes" required>
+                </div>
+                <div class="form-group">
+                    <label>Valor por Viaje ($ COP)</label>
+                    <input type="number" id="modalViaje" placeholder="150000" min="0" step="0.01" required>
+                </div>
+                <div class="form-group">
+                    <label>Valor por Tonelada ($ COP)</label>
+                    <input type="number" id="modalTonelada" placeholder="45500" min="0" step="0.01" required>
+                </div>
+                <button type="submit" class="btn" style="width: 100%;">💾 Guardar y Continuar</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+// BASE DE DATOS
+let registros = JSON.parse(localStorage.getItem('basuraRegistros')) || [];
+let configuraciones = JSON.parse(localStorage.getItem('basuraConfiguraciones')) || [];
+let recordatorioConfig = JSON.parse(localStorage.getItem('basuraRecordatorio')) || { activo: false, ultimaFecha: null, frecuencia: 7 };
+
+// FORMATEAR PESOS COLOMBIANOS
+function formatearDinero(numero) {
+    let partes = parseFloat(numero).toFixed(2).split('.');
+    partes[0] = partes[0].replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return '$ ' + partes.join(',');
+}
+
+function formatearKilos(numero) {
+    return parseFloat(numero).toFixed(1).replace(/\B(?=(\d{3})+(?!\d))/g, '.') + ' kg';
+}
+
+// NÚMEROS A LETRAS (PESOS)
+function numeroALetras(numero) {
+    const enteros = Math.floor(numero);
+    const centavos = Math.round((numero - enteros) * 100);
+    const unidades = ['', 'uno', 'dos', 'tres', 'cuatro', 'cinco', 'seis', 'siete', 'ocho', 'nueve'];
+    const decenas = ['', 'diez', 'veinte', 'treinta', 'cuarenta', 'cincuenta', 'sesenta', 'setenta', 'ochenta', 'noventa'];
+    const especiales = { 11: 'once', 12: 'doce', 13: 'trece', 14: 'catorce', 15: 'quince', 16: 'dieciséis', 17: 'diecisiete', 18: 'dieciocho', 19: 'diecinueve' };
+    const centenasArr = ['', 'ciento', 'doscientos', 'trescientos', 'cuatrocientos', 'quinientos', 'seiscientos', 'setecientos', 'ochocientos', 'novecientos'];
+    
+    function convertirMenor1000(n) {
+        if (n === 0) return '';
+        if (n < 10) return unidades[n];
+        if (n in especiales) return especiales[n];
+        if (n < 20) return 'dieci' + unidades[n-10];
+        if (n < 30) return n === 20 ? 'veinte' : 'veinti' + unidades[n-20];
+        if (n < 100) {
+            const decena = Math.floor(n / 10);
+            const unidad = n % 10;
+            return decenas[decena] + (unidad > 0 ? ' y ' + unidades[unidad] : '');
+        }
+        const centena = Math.floor(n / 100);
+        const resto = n % 100;
+        let texto = centenasArr[centena];
+        if (resto > 0) texto += ' ' + convertirMenor1000(resto);
+        return texto;
+    }
+    
+    function convertir(n) {
+        if (n === 0) return 'cero';
+        if (n < 1000) return convertirMenor1000(n);
+        if (n < 1000000) {
+            const miles = Math.floor(n / 1000);
+            const resto = n % 1000;
+            let texto = miles === 1 ? 'mil' : convertirMenor1000(miles) + ' mil';
+            if (resto > 0) texto += ' ' + convertirMenor1000(resto);
+            return texto;
+        }
+        const millones = Math.floor(n / 1000000);
+        const resto = n % 1000000;
+        let texto = millones === 1 ? 'un millón' : convertir(millones) + ' millones';
+        if (resto > 0) texto += ' ' + convertir(resto);
+        return texto;
+    }
+    
+    let resultado = convertir(enteros) + ' pesos';
+    if (centavos > 0) resultado += ' con ' + convertir(centavos) + ' centavos';
+    return resultado.charAt(0).toUpperCase() + resultado.slice(1);
+}
+
+function formatearFecha(fechaStr) {
+    const fecha = new Date(fechaStr + 'T00:00:00');
+    return fecha.toLocaleDateString('es-ES', { year: 'numeric', month: 'long', day: 'numeric' });
+}
+
+// NAVEGACIÓN
+function showSection(sectionId) {
+    if (sectionId === 'mainMenu') {
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById('mainMenu').style.display = 'grid';
+        verificarRecordatorio();
+    } else {
+        document.getElementById('mainMenu').style.display = 'none';
+        document.querySelectorAll('.section').forEach(s => s.classList.remove('active'));
+        document.getElementById(sectionId).classList.add('active');
+        
+        if (sectionId === 'registro') prepararFormularioRegistro();
+        else if (sectionId === 'costos') calcularCostos();
+        else if (sectionId === 'historial') mostrarHistorial();
+        else if (sectionId === 'configuracion') cargarConfiguraciones();
+    }
+    window.scrollTo(0, 0);
+}
+
+// CONFIGURACIÓN
+function verificarConfiguracionMesActual() {
+    const hoy = new Date();
+    const mesActual = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
+    const config = configuraciones.find(c => c.mes === mesActual);
+    if (!config) {
+        document.getElementById('modalMes').value = mesActual;
+        document.getElementById('modalConfigInicial').classList.add('active');
+    }
+}
+
+document.getElementById('formModalConfig').addEventListener('submit', function(e) {
+    e.preventDefault();
+    guardarConfiguracion(
+        document.getElementById('modalMes').value,
+        parseFloat(document.getElementById('modalViaje').value),
+        parseFloat(document.getElementById('modalTonelada').value)
+    );
+    document.getElementById('modalConfigInicial').classList.remove('active');
+    showSection('mainMenu');
+});
+
+document.getElementById('formConfiguracion').addEventListener('submit', function(e) {
+    e.preventDefault();
+    guardarConfiguracion(
+        document.getElementById('configMes').value,
+        parseFloat(document.getElementById('valorViaje').value),
+        parseFloat(document.getElementById('valorTonelada').value)
+    );
+});
+
+function guardarConfiguracion(mes, viaje, tonelada) {
+    const existente = configuraciones.findIndex(c => c.mes === mes);
+    const nuevaConfig = { mes, valorViaje: viaje, valorTonelada: tonelada, fechaConfig: new Date().toISOString() };
+    if (existente >= 0) configuraciones[existente] = nuevaConfig;
+    else configuraciones.push(nuevaConfig);
+    localStorage.setItem('basuraConfiguraciones', JSON.stringify(configuraciones));
+    alert('✅ Configuración guardada para ' + mes);
+    cargarConfiguraciones();
+}
+
+function cargarConfiguraciones() {
+    const contenedor = document.getElementById('listaConfiguraciones');
+    if (configuraciones.length === 0) {
+        contenedor.innerHTML = '<p style="color: #666;">No hay tarifas configuradas.</p>';
+        return;
+    }
+    let html = '<table><tr><th>Mes</th><th>Viaje</th><th>Tonelada</th><th>Acción</th></tr>';
+    configuraciones.sort((a, b) => b.mes.localeCompare(a.mes)).forEach(c => {
+        html += `<tr><td>${c.mes}</td><td>${formatearDinero(c.valorViaje)}</td><td>${formatearDinero(c.valorTonelada)}</td>
+                 <td><button class="delete-btn" onclick="eliminarConfiguracion('${c.mes}')">🗑️</button></td></tr>`;
+    });
+    html += '</table>';
+    contenedor.innerHTML = html;
+}
+
+function eliminarConfiguracion(mes) {
+    if (confirm('¿Eliminar configuración de ' + mes + '?')) {
+        configuraciones = configuraciones.filter(c => c.mes !== mes);
+        localStorage.setItem('basuraConfiguraciones', JSON.stringify(configuraciones));
+        cargarConfiguraciones();
+    }
+}
+
+// REGISTRO
+function prepararFormularioRegistro() {
+    const hoy = new Date().toISOString().split('T')[0];
+    document.getElementById('fechaVisita').value = hoy;
+    const mesActual = hoy.substring(0, 7);
+    const config = configuraciones.find(c => c.mes === mesActual);
+    
+    if (!config) {
+        document.getElementById('alertaConfig').style.display = 'block';
+        document.getElementById('infoTarifaActual').style.display = 'none';
+    } else {
+        document.getElementById('alertaConfig').style.display = 'none';
+        document.getElementById('infoTarifaActual').style.display = 'block';
+        document.getElementById('mesActualNombre').textContent = mesActual;
+        document.getElementById('tarifaViajeMostrar').textContent = formatearDinero(config.valorViaje);
+        document.getElementById('tarifaToneladaMostrar').textContent = formatearDinero(config.valorTonelada);
+    }
+    calcularPreview();
+}
+
+document.getElementById('pesoKilos').addEventListener('input', calcularPreview);
+document.getElementById('fechaVisita').addEventListener('change', calcularPreview);
+
+function calcularPreview() {
+    const kilos = parseFloat(document.getElementById('pesoKilos').value) || 0;
+    const fecha = document.getElementById('fechaVisita').value || new Date().toISOString().split('T')[0];
+    const mes = fecha.substring(0, 7);
+    const config = configuraciones.find(c => c.mes === mes);
+    
+    if (!config) {
+        ['previewViaje', 'previewDisposicion', 'previewTotal'].forEach(id => document.getElementById(id).textContent = '$ 0,00');
+        document.getElementById('previewToneladas').textContent = '0';
+        document.getElementById('previewLetras').textContent = '';
+        return;
+    }
+    
+    const toneladas = kilos / 1000;
+    const costoDisposicion = toneladas * config.valorTonelada;
+    const total = config.valorViaje + costoDisposicion;
+    
+    document.getElementById('previewViaje').textContent = formatearDinero(config.valorViaje);
+    document.getElementById('previewDisposicion').textContent = formatearDinero(costoDisposicion);
+    document.getElementById('previewToneladas').textContent = toneladas.toFixed(3);
+    document.getElementById('previewTotal').textContent = formatearDinero(total);
+    document.getElementById('previewLetras').textContent = numeroALetras(total);
+}
+
+document.getElementById('formRegistro').addEventListener('submit', function(e) {
+    e.preventDefault();
+    const fecha = document.getElementById('fechaVisita').value;
+    const mes = fecha.substring(0, 7);
+    const config = configuraciones.find(c => c.mes === mes);
+    
+    if (!config) {
+        alert('⚠️ Primero configura las tarifas para ' + mes);
+        showSection('configuracion');
+        return;
+    }
+    
+    const kilos = parseFloat(document.getElementById('pesoKilos').value);
+    const toneladas = kilos / 1000;
+    const costoDisposicion = toneladas * config.valorTonelada;
+    const costoTotal = config.valorViaje + costoDisposicion;
+    
+    const registro = {
+        id: Date.now(), fecha, mes,
+        boleta: document.getElementById('boletaNumero').value,
+        kilos, toneladas,
+        costoViaje: config.valorViaje,
+        costoDisposicion,
+        costoTotal,
+        notas: document.getElementById('notasVisita').value,
+        timestamp: new Date().toISOString()
+    };
+    
+    registros.push(registro);
+    localStorage.setItem('basuraRegistros', JSON.stringify(registros));
+    recordatorioConfig.ultimaFecha = fecha;
+    localStorage.setItem('basuraRecordatorio', JSON.stringify(recordatorioConfig));
+    
+    alert('✅ Guardado: ' + formatearDinero(costoTotal) + '\n' + numeroALetras(costoTotal));
+    document.getElementById('boletaNumero').value = '';
+    document.getElementById('pesoKilos').value = '';
+    document.getElementById('notasVisita').value = '';
+    calcularPreview();
+    document.getElementById('boletaNumero').focus();
+});
+
+// HISTORIAL
+function mostrarHistorial() {
+    const contenedor = document.getElementById('contenedorHistorial');
+    if (registros.length === 0) {
+        contenedor.innerHTML = '<div class="card">No hay registros.</div>';
+        return;
+    }
+    const ordenados = [...registros].sort((a, b) => new Date(b.fecha) - new Date(a.fecha));
+    let html = '<table><tr><th>Fecha</th><th>Boleta</th><th>Kilos</th><th>Costo</th><th>Acción</th></tr>';
+    ordenados.forEach(reg => {
+        html += `<tr><td>${formatearFecha(reg.fecha)}</td><td>${reg.boleta}</td><td>${formatearKilos(reg.kilos)}</td>
+                 <td style="font-weight: bold; color: #28a745;">${formatearDinero(reg.costoTotal)}</td>
+                 <td><button class="delete-btn" onclick="eliminarRegistro(${reg.id})">🗑️</button></td></tr>`;
+    });
+    html += '</table>';
+    contenedor.innerHTML = html;
+}
+
+function eliminarRegistro(id) {
+    if (confirm('¿Eliminar este registro?')) {
+        registros = registros.filter(r => r.id !== id);
+        localStorage.setItem('basuraRegistros', JSON.stringify(registros));
+        mostrarHistorial();
+    }
+}
+
+// COSTOS
+function calcularCostos() {
+    const hoy = new Date();
+    const mesActual = hoy.getFullYear() + '-' + String(hoy.getMonth() + 1).padStart(2, '0');
+    const registrosMes = registros.filter(r => r.mes === mesActual);
+    
+    if (registrosMes.length === 0) {
+        document.getElementById('costoTotalMes').textContent = '$ 0,00';
+        document.getElementById('costoTotalMesLetras').textContent = 'Cero pesos';
+        document.getElementById('totalKilosMes').textContent = '0 kg';
+        document.getElementById('totalToneladasMes').textContent = '0 toneladas';
+        ['visitasEsteMes', 'costoPromedioVisita', 'costoPorKg', 'costoPorToneladaReal'].forEach(id => {
+            document.getElementById(id).textContent = id === 'visitasEsteMes' ? '0' : '$ 0,00';
+        });
+        document.getElementById('desgloseMensual').innerHTML = '<p>No hay datos para este mes.</p>';
+        return;
+    }
+    
+    const totalCosto = registrosMes.reduce((sum, r) => sum + r.costoTotal, 0);
+    const totalKilos = registrosMes.reduce((sum, r) => sum + r.kilos, 0);
+    const totalToneladas = totalKilos / 1000;
+    
+    document.getElementById('costoTotalMes').textContent = formatearDinero(totalCosto);
+    document.getElementById('costoTotalMesLetras').textContent = numeroALetras(totalCosto);
+    document.getElementById('totalKilosMes').textContent = formatearKilos(totalKilos);
+    document.getElementById('totalToneladasMes').textContent = totalToneladas.toFixed(3) + ' toneladas';
+    document.getElementById('visitasEsteMes').textContent = registrosMes.length;
+    document.getElementById('costoPromedioVisita').textContent = formatearDinero(totalCosto / registrosMes.length);
+    document.getElementById('costoPorKg').textContent = '$ ' + (totalCosto / totalKilos).toFixed(2).replace('.', ',');
+    document.getElementById('costoPorToneladaReal').textContent = formatearDinero(totalCosto / totalToneladas);
+    
+    const meses = {};
+    registros.forEach(r => {
+        if (!meses[r.mes]) meses[r.mes] = { visitas: 0, kilos: 0, costo: 0 };
+        meses[r.mes].visitas++;
+        meses[r.mes].kilos += r.kilos;
+        meses[r.mes].costo += r.costoTotal;
+    });
+    
+    let html = '';
+    Object.keys(meses).sort().reverse().forEach(mes => {
+        const m = meses[mes];
+        const config = configuraciones.find(c => c.mes === mes);
+        html += `<div class="card">
+            <strong>📅 ${mes}</strong><br>
+            Visitas: ${m.visitas} | Basura: ${formatearKilos(m.kilos)} (${(m.kilos/1000).toFixed(2)} T)<br>
+            <strong style="color: #28a745; font-size: 1.1em;">${formatearDinero(m.costo)}</strong><br>
+            <span style="font-style: italic; color: #666; font-size: 0.9em;">${numeroALetras(m.costo)}</span>
+            ${config ? `<br><small style="color: #999;">Tarifa: ${formatearDinero(config.valorViaje)} viaje + ${formatearDinero(config.valorTonelada)}/T</small>` : ''}
+        </div>`;
+    });
+    document.getElementById('desgloseMensual').innerHTML = html;
+}
+
+// EXPORTAR CSV
+function exportarCSV(tipo) {
+    let datosExportar = [];
+    let nombreArchivo = '';
+    
+    if (tipo === 'mes') {
+        const mesSeleccionado = document.getElementById('mesExportar').value;
+        if (!mesSeleccionado) { alert('⚠️ Selecciona un mes'); return; }
+        datosExportar = registros.filter(r => r.mes === mesSeleccionado);
+        nombreArchivo = `basura_${mesSeleccionado}.csv`;
+    } else {
+        datosExportar = [...registros].sort((a, b) => new Date(a.fecha) - new Date(b.fecha));
+        nombreArchivo = `basura_historico_${new Date().toISOString().split('T')[0]}.csv`;
+    }
+    
+    if (datosExportar.length === 0) { alert('⚠️ No hay datos para exportar'); return; }
+    
+    let csv = 'Fecha,Boleta,Kilos,Toneladas,Costo_Viaje,Costo_Disposicion,Costo_Total,Costo_Letras,Notas,Mes\n';
+    datosExportar.forEach(r => {
+        csv += `${r.fecha},"${r.boleta}",${r.kilos},${r.toneladas.toFixed(3)},${r.costoViaje.toFixed(2)},${r.costoDisposicion.toFixed(2)},${r.costoTotal.toFixed(2)},"${numeroALetras(r.costoTotal)}","${(r.notas || '').replace(/"/g, '""')}",${r.mes}\n`;
+    });
+    
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = nombreArchivo;
+    link.style.visibility = 'hidden';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    alert(`✅ Descargado: ${nombreArchivo}\n${datosExportar.length} registros`);
+}
+
+// RECORDATORIOS
+function verificarRecordatorio() {
+    const alertDiv = document.getElementById('alertRecordatorio');
+    if (!recordatorioConfig.ultimaFecha) { alertDiv.style.display = 'none'; return; }
+    
+    const hoy = new Date();
+    const ultima = new Date(recordatorioConfig.ultimaFecha);
+    const diasTranscurridos = Math.floor((hoy - ultima) / (1000 * 60 * 60 * 24));
+    
+    if (diasTranscurridos >= (recordatorioConfig.frecuencia || 7)) {
+        document.getElementById('diasSinRegistro').textContent = diasTranscurridos;
+        alertDiv.style.display = 'block';
+    } else {
+        alertDiv.style.display = 'none';
+    }
+}
+
+function activarRecordatorio() {
+    recordatorioConfig.activo = true;
+    recordatorioConfig.frecuencia = parseInt(document.getElementById('frecuenciaRecordatorio').value);
+    localStorage.setItem('basuraRecordatorio', JSON.stringify(recordatorioConfig));
+    document.getElementById('estadoRecordatorio').style.display = 'block';
+    
+    if ('Notification' in window && Notification.permission === 'default') {
+        Notification.requestPermission();
+    }
+    alert('✅ Recordatorios activados');
+}
+
+// INSTALACIÓN DE PWA
+let deferredPrompt;
+
+window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    document.getElementById('installBanner').classList.add('show');
+});
+
+function cerrarBanner() {
+    document.getElementById('installBanner').classList.remove('show');
+}
+
+function instalarApp() {
+    if (deferredPrompt) {
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then((choiceResult) => {
+            if (choiceResult.outcome === 'accepted') {
+                console.log('Usuario instaló la app');
+            }
+            document.getElementById('installBanner').classList.remove('show');
+            deferredPrompt = null;
+        });
+    }
+}
+
+// REGISTRO DEL SERVICE WORKER
+if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('sw.js')
+        .then((reg) => console.log('Service Worker registrado:', reg))
+        .catch((err) => console.log('Error registrando SW:', err));
+}
+
+// INICIALIZACIÓN
+document.addEventListener('DOMContentLoaded', function() {
+    setTimeout(verificarConfiguracionMesActual, 500);
+    verificarRecordatorio();
+    const mesActual = new Date().toISOString().slice(0, 7);
+    document.getElementById('mesExportar').value = mesActual;
+    document.getElementById('configMes').value = mesActual;
+});
+    </script>
+</body>
+</html>

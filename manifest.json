@@ -1,0 +1,22 @@
+{
+  "name": "BasuControl Pro",
+  "short_name": "BasuControl",
+  "description": "Gestión de residuos y costos en COP",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#1e3c72",
+  "theme_color": "#1e3c72",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 192 192'><rect fill='%231e3c72' width='192' height='192'/><text x='96' y='130' font-size='120' text-anchor='middle'>🚛</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'><rect fill='%231e3c72' width='512' height='512'/><text x='256' y='360' font-size='320' text-anchor='middle'>🚛</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}
